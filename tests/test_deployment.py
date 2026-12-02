@@ -17,7 +17,7 @@ class DeploymentSmokeTests(unittest.TestCase):
     def setUp(self):
         app.config["TESTING"] = True
         self.client = app.test_client()
-        response = self.client.get("/frontpage")
+        response = self.client.get("/admin-gateway")
         self.assertEqual(response.status_code, 200)
         match = re.search(rb'name="csrf_token" value="([^"]+)"', response.data)
         self.assertIsNotNone(match)
@@ -26,12 +26,79 @@ class DeploymentSmokeTests(unittest.TestCase):
     def test_admin_pages_require_authentication(self):
         response = self.client.get("/admin")
         self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/admin-gateway")
 
     def test_public_pages_render(self):
-        for path in ("/", "/landing", "/frontpage", "/chatbot", "/dashboard"):
+        with patch("app.get_visitor_count", return_value=54):
+            for path in ("/", "/landing", "/frontpage", "/chatbot", "/dashboard"):
+                with self.subTest(path=path):
+                    response = self.client.get(path, follow_redirects=True)
+                    self.assertEqual(response.status_code, 200)
+                    if path in ("/", "/landing"):
+                        self.assertIn(b"Visitor count: 54", response.data)
+
+    def test_public_incident_and_location_pages_are_read_only(self):
+        connection = Mock()
+        cursor = Mock()
+        connection.cursor.return_value = cursor
+        cursor.fetchone.return_value = {"count": 0}
+        cursor.fetchall.return_value = []
+
+        with patch("app.get_visitor_count", return_value=54):
+            with patch("app.get_db_connection", return_value=connection):
+                with patch("app.db", connection):
+                    for path in ("/fire", "/typhoon", "/emeloc"):
+                        with self.subTest(path=path):
+                            response = self.client.get(path)
+                            self.assertEqual(response.status_code, 200)
+                            self.assertIn(b'data-admin="false"', response.data)
+                            self.assertNotIn(b"Add New Incident", response.data)
+                            self.assertNotIn(b"Add New Cyclone", response.data)
+                            self.assertNotIn(b"Add New Location", response.data)
+
+    def test_signup_and_regular_signin_are_removed_and_admin_gateway_is_unlinked(self):
+        with patch("app.get_visitor_count", return_value=54):
+            response = self.client.get("/")
+        self.assertNotIn(b"admin-gateway", response.data)
+        self.assertNotIn(b"Sign Up", response.data)
+        self.assertNotIn(b"Sign In", response.data)
+
+        for path in ("/signup", "/signin"):
             with self.subTest(path=path):
-                response = self.client.get(path)
-                self.assertEqual(response.status_code, 200)
+                response = self.client.post(path, headers={"X-CSRFToken": self.csrf_token})
+                self.assertEqual(response.status_code, 404)
+
+    def test_visitor_counter_increments_once_per_browser_session(self):
+        connection = Mock()
+        cursor = Mock()
+        connection.cursor.return_value = cursor
+        cursor.fetchone.side_effect = [
+            {"visitor_count": 55},
+            {"visitor_count": 55},
+        ]
+
+        with patch("app.get_db_connection", return_value=connection):
+            first = self.client.get("/")
+            second = self.client.get("/landing")
+
+        self.assertIn(b"Visitor count: 55", first.data)
+        self.assertIn(b"Visitor count: 55", second.data)
+        self.assertEqual(cursor.execute.call_count, 2)
+        self.assertIn("UPDATE visitor_stats", cursor.execute.call_args_list[0].args[0])
+        self.assertIn("SELECT visitor_count", cursor.execute.call_args_list[1].args[0])
+        connection.commit.assert_called_once()
+
+    def test_admin_logout_preserves_visitor_session_marker(self):
+        with self.client.session_transaction() as session:
+            session["visitor_counted"] = True
+            session["is_admin"] = True
+
+        response = self.client.get("/logout")
+
+        self.assertEqual(response.status_code, 302)
+        with self.client.session_transaction() as session:
+            self.assertTrue(session.get("visitor_counted"))
+            self.assertNotIn("is_admin", session)
 
     def test_admin_api_write_requires_authentication_and_csrf(self):
         missing_token = self.client.post("/api/hospitals", json={"name": "test"})
@@ -71,15 +138,15 @@ class DeploymentSmokeTests(unittest.TestCase):
 
     def test_configured_admin_can_sign_in(self):
         response = self.client.post(
-            "/signin",
+            "/admin-gateway",
             data={
                 "email": os.environ["ADMIN_EMAIL"],
                 "password": "test-admin-password",
                 "csrf_token": self.csrf_token,
             },
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json["is_admin"])
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/admin")
 
     def test_database_url_uses_postgresql_scheme_and_request_scoped_connection(self):
         connection = Mock()

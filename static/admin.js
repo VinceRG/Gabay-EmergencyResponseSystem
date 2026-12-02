@@ -1,5 +1,6 @@
 // Global variables
 let currentTable = 'police_stations';
+const isAdmin = document.body.dataset.admin === 'true';
 
 // Column order for display
 const columnOrder = ['id', 'name', 'address', 'contact', 'latitude', 'longitude'];
@@ -98,7 +99,8 @@ function loadData() {
         const capitalizedKey = key.charAt(0).toUpperCase() + key.slice(1);
         html += `<th ${key === 'id' ? 'class="hidden"' : ''}>${capitalizedKey}</th>`;
       });
-      html += '<th>Actions</th></tr></thead>';
+      if (isAdmin) html += '<th>Actions</th>';
+      html += '</tr></thead>';
 
       html += '<tbody>';
       data.forEach(row => {
@@ -108,7 +110,7 @@ function loadData() {
           html += `<td ${key === 'id' ? 'class="hidden"' : ''}>${escapeHtml(value)}</td>`;
         });
 
-        html += `<td>
+        if (isAdmin) html += `<td>
           <button class="action-btn edit-btn" data-id="${Number(row.id)}" data-row="${escapeHtml(JSON.stringify(row))}">Edit</button>
           <button class="action-btn delete-btn" data-id="${Number(row.id)}">Delete</button>
         </td>`;

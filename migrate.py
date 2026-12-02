@@ -7,9 +7,12 @@ from dotenv import load_dotenv
 
 def main():
     load_dotenv()
-    database_url = os.environ.get("DATABASE_URL")
+    load_dotenv(".env.local")
+    database_url = os.environ.get("DATABASE_URL_UNPOOLED") or os.environ.get("DATABASE_URL")
     if not database_url:
-        raise RuntimeError("DATABASE_URL must be configured before running migrations.")
+        raise RuntimeError(
+            "DATABASE_URL_UNPOOLED or DATABASE_URL must be configured before running migrations."
+        )
     if database_url.startswith("postgres://"):
         database_url = "postgresql://" + database_url[len("postgres://"):]
 
@@ -28,6 +31,7 @@ def main():
         "fire_stations": {"id", "name", "address", "contact", "latitude", "longitude"},
         "evacuation_centers": {"id", "name", "address", "contact", "latitude", "longitude"},
         "hospitals": {"id", "name", "address", "contact", "latitude", "longitude"},
+        "visitor_stats": {"id", "visitor_count"},
     }
     with psycopg2.connect(database_url, **options) as connection:
         with connection.cursor() as cursor:

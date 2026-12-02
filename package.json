@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "build": "python -m compileall -q app.py chatbot.py migrate.py"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.14",
+    "@neon/env": "^2.1.17"
+  }
+}

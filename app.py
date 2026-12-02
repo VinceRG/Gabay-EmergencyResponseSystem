@@ -1,23 +1,20 @@
-import hmac
 import logging
 import os
-import secrets
-import time
 from datetime import date
 from functools import wraps
 
 from dotenv import load_dotenv
-from flask import Flask, g, jsonify, redirect, render_template, request, session, url_for, flash
+from flask import Flask, g, jsonify, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFProtect
 import psycopg2
 import requests
 from psycopg2.extras import RealDictCursor
-from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.security import check_password_hash
 from werkzeug.local import LocalProxy
-from flask_mail import Mail, Message
 from chatbot import GabayDisasterChatbot
 
 load_dotenv()
+load_dotenv(".env.local")
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
 logger = logging.getLogger(__name__)
 VALID_MONTHS = (
@@ -39,14 +36,6 @@ app.config.update(
 )
 
 csrf = CSRFProtect(app)
-
-app.config["MAIL_SERVER"] = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
-app.config["MAIL_PORT"] = int(os.environ.get("MAIL_PORT", "587"))
-app.config["MAIL_USE_TLS"] = os.environ.get("MAIL_USE_TLS", "true").lower() == "true"
-app.config["MAIL_USERNAME"] = os.environ.get("MAIL_USERNAME", "")
-app.config["MAIL_PASSWORD"] = os.environ.get("MAIL_PASSWORD", "")
-app.config["MAIL_DEFAULT_SENDER"] = app.config["MAIL_USERNAME"] or None
-mail = Mail(app)
 
 def get_db_connection():
     connection = g.get("database_connection")
@@ -82,138 +71,111 @@ def admin_required(view):
         if not session.get("is_admin"):
             if request.path.startswith("/api/"):
                 return jsonify({"error": "Admin sign-in required."}), 401
-            return redirect(url_for("frontpage"))
+            return redirect(url_for("admin_gateway"))
         return view(*args, **kwargs)
 
     return wrapped
 
 
-def user_required(view):
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not session.get("user_email") or session.get("is_admin"):
-            return jsonify({"success": False, "message": "Sign-in required."}), 401
-        return view(*args, **kwargs)
+def get_visitor_count():
+    connection = get_db_connection()
+    cursor = connection.cursor()
+    try:
+        if not session.get("visitor_counted"):
+            cursor.execute(
+                """
+                UPDATE visitor_stats
+                SET visitor_count = visitor_count + 1
+                WHERE id = 1
+                RETURNING visitor_count
+                """
+            )
+            result = cursor.fetchone()
+            if result is None:
+                raise RuntimeError("Visitor counter has not been initialized by the database migration.")
+            connection.commit()
+            session["visitor_counted"] = True
+        else:
+            cursor.execute("SELECT visitor_count FROM visitor_stats WHERE id = 1")
+            result = cursor.fetchone()
+            if result is None:
+                raise RuntimeError("Visitor counter has not been initialized by the database migration.")
+        return result["visitor_count"]
+    finally:
+        cursor.close()
 
-    return wrapped
+
+PUBLIC_PAGE_ENDPOINTS = {
+    "index",
+    "landing",
+    "frontpage",
+    "chatbot_ui",
+    "dashboard",
+    "fire_incidents",
+    "typhoon_incidents",
+    "emeloc",
+}
 
 
-# (Landing page)
+@app.before_request
+def track_public_visitor():
+    if request.method == "GET" and request.endpoint in PUBLIC_PAGE_ENDPOINTS:
+        g.visitor_count = get_visitor_count()
+
+
+@app.context_processor
+def inject_visitor_count():
+    return {"visitor_count": g.get("visitor_count")}
+
+
 @app.route("/", methods=["GET"])
 def index():
     return render_template("landingpage.html")
 
 @app.route('/landing')
 def landing():
-    return render_template('landingpage.html')
+    return render_template("landingpage.html")
 
-#(login/signup page)
 @app.route("/frontpage", methods=["GET"])
 def frontpage():
-    return render_template("frontpage.html")
+    return redirect(url_for("dashboard"))
 
-# Route to handle user sign-up
-@app.route("/signup", methods=["POST"])
-def signup():
-    data = request.form
-    first_name = (data.get("firstName") or "").strip()
-    last_name = (data.get("lastName") or "").strip()
-    email = (data.get("email") or "").strip().lower()
-    address = (data.get("address") or "").strip()
-    phone = (data.get("number") or "").strip()
-    password = data.get("pw") or ""
-
-    if not all((first_name, last_name, email, address, phone, password)):
-        return jsonify({"success": False, "message": "All fields are required."}), 400
-    if email == os.environ.get("ADMIN_EMAIL", "").strip().lower():
-        return jsonify({"success": False, "message": "This email address is reserved."}), 409
-    if password != (data.get("cpw") or ""):
-        return jsonify({"success": False, "message": "Passwords do not match."}), 400
-    if len(password) < 8:
-        return jsonify({"success": False, "message": "Password must be at least 8 characters."}), 400
-
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    try:
-        cursor.execute(
-            """
-            INSERT INTO users (first_name, last_name, email, address, phone, password_hash)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            ON CONFLICT (email) DO NOTHING
-            RETURNING id
-            """,
-            (
-                first_name,
-                last_name,
-                email,
-                address,
-                phone,
-                generate_password_hash(password),
-            ),
-        )
-        if not cursor.fetchone():
-            return jsonify({"success": False, "message": "User already exists."}), 409
-        connection.commit()
-        return jsonify({"success": True, "message": "Account created successfully!"}), 201
-    except psycopg2.Error:
-        connection.rollback()
-        logger.exception("Unable to create user account")
-        return jsonify({"success": False, "message": "Unable to create account right now."}), 500
-    finally:
-        cursor.close()
-
-# Route to handle user sign-in
-@app.route("/signin", methods=["POST"])
-def signin():
-    email = (request.form.get("email") or "").strip().lower()
-    password = request.form.get("password") or ""
-    if not email or not password:
-        return jsonify({"success": False, "message": "Email and password are required."}), 400
-
-    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
-    admin_password_hash = os.environ.get("ADMIN_PASSWORD_HASH", "")
-    if admin_email and email == admin_email:
+@app.route("/admin-gateway", methods=["GET", "POST"])
+def admin_gateway():
+    error = None
+    if request.method == "POST":
+        email = (request.form.get("email") or "").strip().lower()
+        password = request.form.get("password") or ""
+        admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+        admin_password_hash = os.environ.get("ADMIN_PASSWORD_HASH", "")
         try:
-            if admin_password_hash and check_password_hash(admin_password_hash, password):
-                session.clear()
-                session["is_admin"] = True
-                session["user_email"] = email
-                return jsonify({"success": True, "message": "Admin sign-in successful!", "is_admin": True})
+            valid_password = bool(
+                admin_email
+                and email == admin_email
+                and admin_password_hash
+                and check_password_hash(admin_password_hash, password)
+            )
         except (ValueError, TypeError):
             logger.error("ADMIN_PASSWORD_HASH is not a valid Werkzeug password hash")
-        return jsonify({"success": False, "message": "Invalid email or password."}), 401
-
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    try:
-        cursor.execute(
-            "SELECT first_name, last_name, address, password_hash FROM users WHERE email = %s",
-            (email,),
-        )
-        user = cursor.fetchone()
-        try:
-            valid_password = bool(user and check_password_hash(user["password_hash"], password))
-        except (ValueError, TypeError):
-            logger.error("Stored password hash for %s is invalid", email)
             valid_password = False
-        if not valid_password:
-            return jsonify({"success": False, "message": "Invalid email or password."}), 401
-
-        session.clear()
-        session["user_email"] = email
-        session["user_name"] = f"{user['first_name']} {user['last_name']}"
-        session["user_address"] = user["address"]
-        return jsonify({"success": True, "message": "Sign-in successful!"})
-    except psycopg2.Error:
-        logger.exception("Unable to sign in")
-        return jsonify({"success": False, "message": "Unable to sign in right now."}), 500
-    finally:
-        cursor.close()
+        if valid_password:
+            visitor_counted = session.get("visitor_counted")
+            session.clear()
+            if visitor_counted:
+                session["visitor_counted"] = True
+            session["is_admin"] = True
+            return redirect(url_for("admin"))
+        error = "Invalid email or password."
+        return render_template("admin_gateway.html", error=error), 401
+    return render_template("admin_gateway.html", error=error)
 
 
 @app.route("/logout", methods=["GET"])
 def logout():
+    visitor_counted = session.get("visitor_counted")
     session.clear()
+    if visitor_counted:
+        session["visitor_counted"] = True
     return redirect(url_for("landing"))
 
 # Add a new route for admin page
@@ -321,15 +283,11 @@ def admin():
 
 @app.route("/chatbot", methods=["GET"])
 def chatbot_ui():
-    user_name = session.get("user_name", "Guest")
-    user_address = session.get("user_address", "Not specified")
-    return render_template("chatbot.html", user_name=user_name, user_address=user_address)
+    return render_template("chatbot.html")
 
 @app.route('/dashboard', methods=["GET"])
 def dashboard():
-    user_name = session.get('user_name', 'Guest')
-    user_address = session.get('user_address', 'Not specified')
-    return render_template('dashboard.html', user_name=user_name, user_address=user_address)
+    return render_template('dashboard.html')
 
 @app.route("/chat", methods=["POST"])   
 def chat():
@@ -343,150 +301,6 @@ def chat():
     if response == "exit":
         return jsonify({"response": "Goodbye!"})
     return jsonify({"response": response})
-
-@app.route("/update_address", methods=["POST"])
-@user_required
-def update_address():
-    data = request.get_json(silent=True) or {}
-    new_address = (data.get("address") or "").strip()
-    if not new_address:
-        return jsonify({"success": False, "message": "Address is required."}), 400
-    if "pasig" not in new_address.lower():
-        return jsonify({"success": False, "message": "Address must be within Pasig City."}), 400
-
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    try:
-        cursor.execute(
-            "UPDATE users SET address = %s WHERE email = %s",
-            (new_address, session["user_email"]),
-        )
-        connection.commit()
-        if cursor.rowcount:
-            session["user_address"] = new_address
-            return jsonify({"success": True, "message": "Address updated successfully!"})
-        return jsonify({"success": False, "message": "User not found."}), 404
-    except psycopg2.Error:
-        connection.rollback()
-        logger.exception("Unable to update user address")
-        return jsonify({"success": False, "message": "Unable to update address right now."}), 500
-    finally:
-        cursor.close()
-
-@app.route('/forgot_password', methods=['GET', 'POST'])
-def forgot_password():
-    if request.method == 'POST':
-        if 'send_verification' in request.form:
-            email = (request.form.get("email") or "").strip().lower()
-            if not app.config["MAIL_USERNAME"] or not app.config["MAIL_PASSWORD"]:
-                flash("Password reset email is not configured. Contact the administrator.", "danger")
-                return render_template("forgot_password.html")
-
-            connection = get_db_connection()
-            cursor = connection.cursor()
-            try:
-                cursor.execute("SELECT id FROM users WHERE email = %s", (email,))
-                user_exists = cursor.fetchone() is not None
-            finally:
-                cursor.close()
-
-            if user_exists:
-                code = f"{secrets.randbelow(900000) + 100000}"
-                digest = hmac.new(
-                    app.config["SECRET_KEY"].encode(),
-                    f"{email}:{code}".encode(),
-                    "sha256",
-                ).hexdigest()
-                session["password_reset"] = {
-                    "email": email,
-                    "digest": digest,
-                    "expires_at": time.time() + 900,
-                    "attempts": 0,
-                    "verified": False,
-                }
-                try:
-                    mail.send(
-                        Message(
-                            "Verification Code",
-                            recipients=[email],
-                            body=f"Your password reset code is {code}. It expires in 15 minutes.",
-                        )
-                    )
-                except Exception:
-                    logger.exception("Unable to send password reset email")
-                    session.pop("password_reset", None)
-                    flash("Unable to send a verification email right now.", "danger")
-                    return render_template("forgot_password.html")
-
-            flash("If that email is registered, a verification code has been sent.", "success")
-            return render_template("forgot_password.html", stage="verify", email=email, code_status="pending")
-
-        elif 'verify_code' in request.form:
-            email = (request.form.get("email") or "").strip().lower()
-            code = request.form.get("verification_code") or ""
-            reset = session.get("password_reset")
-            if (
-                not reset
-                or reset["email"] != email
-                or reset["expires_at"] < time.time()
-                or reset["attempts"] >= 5
-            ):
-                session.pop("password_reset", None)
-                flash("The verification code expired or is invalid. Request a new one.", "danger")
-                return render_template("forgot_password.html")
-
-            digest = hmac.new(
-                app.config["SECRET_KEY"].encode(),
-                f"{email}:{code}".encode(),
-                "sha256",
-            ).hexdigest()
-            if not hmac.compare_digest(digest, reset["digest"]):
-                reset["attempts"] += 1
-                session["password_reset"] = reset
-                flash("Invalid verification code.", "danger")
-                return render_template("forgot_password.html", stage="verify", email=email, code_status="invalid")
-
-            reset["verified"] = True
-            session["password_reset"] = reset
-            flash("Verification successful!", "success")
-            return render_template("forgot_password.html", stage="update_password", email=email, code_status="valid")
-
-        elif 'update_password' in request.form:
-            password = request.form.get("new_password") or ""
-            email = (request.form.get("email") or "").strip().lower()
-            reset = session.get("password_reset")
-            if (
-                not reset
-                or not reset["verified"]
-                or reset["email"] != email
-                or reset["expires_at"] < time.time()
-            ):
-                session.pop("password_reset", None)
-                flash("Please verify a current code before changing your password.", "danger")
-                return render_template("forgot_password.html")
-            if len(password) < 8:
-                flash("Password must be at least 8 characters.", "danger")
-                return render_template("forgot_password.html", stage="update_password", email=email, code_status="valid")
-
-            connection = get_db_connection()
-            cursor = connection.cursor()
-            try:
-                cursor.execute(
-                    "UPDATE users SET password_hash = %s WHERE email = %s",
-                    (generate_password_hash(password), email),
-                )
-                connection.commit()
-                session.pop("password_reset", None)
-                flash("Password successfully updated!", "success")
-            except psycopg2.Error:
-                connection.rollback()
-                logger.exception("Unable to update account password")
-                flash("Unable to update password right now.", "danger")
-            finally:
-                cursor.close()
-            return render_template("forgot_password.html")
-
-    return render_template('forgot_password.html')
 
 # Routes for different emergency location types
 @app.route('/api/police_stations', methods=['GET'])
@@ -846,19 +660,10 @@ def weather():
         logger.exception("Weather provider request failed")
         return jsonify({"error": "Weather service is temporarily unavailable."}), 502
 @app.route('/emeloc')
-@admin_required
 def emeloc():
-    
-    connection = get_db_connection()
-    cursor = connection.cursor()
-    cursor.execute("SELECT * FROM police_stations")
-    police_stations = cursor.fetchall()
-    cursor.close()
-    connection.close()
-    return render_template('emeloc.html',police_stations=police_stations)
+    return render_template("emeloc.html")
 
 @app.route('/fire')
-@admin_required
 def fire_incidents():
     # Get filter parameters
     selected_year = request.args.get('year', '')
@@ -873,7 +678,7 @@ def fire_incidents():
     cursor.execute("SELECT COUNT(*) as count FROM fire_risk_assessment")
     risk_count = cursor.fetchone()['count']
     
-    if risk_count == 0:
+    if risk_count == 0 and session.get("is_admin"):
         # If no risk data, populate it
         cursor.close()
         conn.close()
@@ -887,7 +692,7 @@ def fire_incidents():
     # Check if risk assessment data exists, populate if not
     cursor.execute("SELECT COUNT(*) as count FROM fire_risk_assessment")
     risk_count = cursor.fetchone()['count']  # Use dictionary key
-    if risk_count == 0:
+    if risk_count == 0 and session.get("is_admin"):
         # Close the current connection before populating
         cursor.close()
         conn.close()
@@ -1046,7 +851,6 @@ def fire_delete(id):
     return redirect(url_for('fire_incidents'))
 
 @app.route('/typhoon')
-@admin_required
 def typhoon_incidents():
     cursor = db.cursor()
     

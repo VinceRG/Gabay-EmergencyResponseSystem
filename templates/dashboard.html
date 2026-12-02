@@ -27,7 +27,12 @@
 
     <!-- Header Area -->
     <header style="display: flex; align-items: center; background: linear-gradient(390deg, #F39E60, #E16A54); padding: 10px 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); height: 60px;">
-      <a href="{{ url_for('chatbot_ui') }}" style="text-decoration: none; display: flex; align-items: center; color: white; font-weight: 500;"><i class='bx bx-arrow-back' style="color: white; font-size: 24px; margin-right: 10px; font-weight: 500;"></i>Back</a>
+      <a href="{{ url_for('landing') }}" style="text-decoration: none; display: flex; align-items: center; color: white; font-weight: 500;">Home</a>
+      <nav style="display:flex;gap:16px;margin-left:auto">
+        <a href="{{ url_for('chatbot_ui') }}" style="color:white">Chatbot</a>
+        <a href="{{ url_for('fire_incidents') }}" style="color:white">Fire</a>
+        <a href="{{ url_for('typhoon_incidents') }}" style="color:white">Typhoon</a>
+      </nav>
     </header>
 
     <!-- Main Container -->
@@ -63,10 +68,9 @@
         document.addEventListener('DOMContentLoaded', function() {
             const chatbotButton = document.querySelector('.chatbot-button');
             
-            // Chatbot functionality (placeholder)
             if (chatbotButton) {
                 chatbotButton.addEventListener('click', function() {
-                    alert('The chatbot is not connected on this dashboard. For emergencies, contact official local emergency services and follow current government advisories.');
+                    window.location.href = "{{ url_for('chatbot_ui') }}";
                 });
             }
         });

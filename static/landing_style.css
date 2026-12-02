@@ -118,6 +118,34 @@ nav ul li a {
   text-align: justify;
   line-height: 1.5
 }
+.visitor-counter {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(42, 37, 34, 0.88);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    backdrop-filter: blur(8px);
+}
+.visitor-counter svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
 html {
     scroll-behavior: smooth;
 }

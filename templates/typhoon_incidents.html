@@ -3,6 +3,7 @@
 {% block content %}
 <!-- Typhoon Module Content -->
 <div id="typhoonModule">
+    {% if session.get('is_admin') %}
     <!-- Add Form -->
     <div id="typhoonFormContainer" class="form-container hidden">
         <h2>Add Typhoon/Cyclone Incident</h2>
@@ -43,7 +44,8 @@
             </div>
         </form>
     </div>
-    
+    {% endif %}
+
     <!-- Typhoon Incidents Filter -->
     <div class="module-filters">
         <select id="typhoonFilterYear">
@@ -68,7 +70,7 @@
             <option value="December" {% if selected_month == "December" %}selected{% endif %}>December</option>
         </select>
         <button id="typhoonLoadBtn">Filter</button>
-        <button id="typhoonAddNewBtn">Add New Cyclone</button>
+        {% if session.get('is_admin') %}<button id="typhoonAddNewBtn">Add New Cyclone</button>{% endif %}
     </div>
     
     <!-- Typhoon Incidents Table -->
@@ -80,7 +82,7 @@
                     <th>Year</th>
                     <th>Month</th>
                     <th>Cyclone Frequency</th>
-                    <th>Actions</th>
+                    {% if session.get('is_admin') %}<th>Actions</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -90,16 +92,17 @@
                     <td>{{ row.year }}</td>
                     <td>{{ row.month }}</td>
                     <td>{{ row.cyclone_frequency }}</td>
-                    <td>
+                    {% if session.get('is_admin') %}<td>
                         <button class="action-btn edit-btn" data-id="{{ row.id }}">Edit</button>
                         <button class="action-btn delete-btn" data-id="{{ row.id }}">Delete</button>
-                    </td>
+                    </td>{% endif %}
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
     
+    {% if session.get('is_admin') %}
     <!-- Edit Form -->
     <div id="typhoonEditFormContainer" class="form-container hidden">
         <h2>Edit Typhoon/Cyclone Incident</h2>
@@ -141,10 +144,23 @@
             </div>
         </form>
     </div>
+    {% endif %}
 </div>
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
+        if (document.body.dataset.admin !== 'true') {
+            const loadBtn = document.getElementById('typhoonLoadBtn');
+            if (loadBtn) {
+                loadBtn.addEventListener('click', function() {
+                    const year = document.getElementById('typhoonFilterYear').value;
+                    const month = document.getElementById('typhoonFilterMonth').value;
+                    window.location.href = `/typhoon?year=${year}&month=${month}`;
+                });
+            }
+            return;
+        }
+
         // Reference to the typhoon-specific elements that actually exist
         const typhoonTable = document.querySelector('.typhoon-table-container');
         const moduleFilters = document.querySelector('.module-filters');

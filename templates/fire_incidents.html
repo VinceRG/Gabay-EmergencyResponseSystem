@@ -3,6 +3,7 @@
 {% block content %}
 <!-- Fire Module Content -->
 <div id="fireModule">
+    {% if session.get('is_admin') %}
     <!-- Add Form -->
     <div id="formContainer" class="form-container hidden">
         <h2>Add Fire Incident</h2>
@@ -61,7 +62,8 @@
             </div>
         </form>
     </div>
-    
+    {% endif %}
+
     <!-- Fire Incidents Filter -->
     <div class="module-filters">
         <select id="filterYear">
@@ -102,7 +104,7 @@
             {% endfor %}
         </select>
         <button id="loadBtn">Filter</button>
-        <button id="addNewBtn">Add New Incident</button>
+        {% if session.get('is_admin') %}<button id="addNewBtn">Add New Incident</button>{% endif %}
     </div>
     
     <!-- Module Tabs -->
@@ -126,7 +128,7 @@
                         <th>Month</th>
                         <th>Barangay</th>
                         <th>Incidents</th>
-                        <th>Actions</th>
+                        {% if session.get('is_admin') %}<th>Actions</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -137,10 +139,10 @@
                         <td>{{ row.month }}</td>
                         <td>{{ row.barangay_name }}</td>
                         <td>{{ row.incidents }}</td>
-                        <td>
+                        {% if session.get('is_admin') %}<td>
                             <button class="action-btn edit-btn" data-id="{{ row.id }}">Edit</button>
                             <button class="action-btn delete-btn" data-id="{{ row.id }}">Delete</button>
-                        </td>
+                        </td>{% endif %}
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -184,6 +186,7 @@
         </div>
     </div>
     
+    {% if session.get('is_admin') %}
     <!-- Edit Form -->
     <div id="editFormContainer" class="form-container hidden">
         <h2>Edit Fire Incident</h2>
@@ -243,10 +246,24 @@
             </div>
         </form>
     </div>
+    {% endif %}
 </div>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
+    if (document.body.dataset.admin !== 'true') {
+        const loadBtn = document.getElementById('loadBtn');
+        if (loadBtn) {
+            loadBtn.addEventListener('click', function() {
+                const year = document.getElementById('filterYear').value;
+                const month = document.getElementById('filterMonth').value;
+                const barangay = document.getElementById('filterBarangay').value;
+                window.location.href = `/fire?year=${year}&month=${month}&barangay=${barangay}`;
+            });
+        }
+        return;
+    }
+
     // Tab switching functionality
     const tabBtns = document.querySelectorAll('.module-tab-btn');
     const tabPanes = document.querySelectorAll('.module-tab-pane');
@@ -421,43 +438,6 @@
         const barangay = filterBarangay.value;
         
         window.location.href = `/fire?year=${year}&month=${month}&barangay=${barangay}`;
-    });
-});
-
-  // Add this to your existing script section
-  function setEditYearValue() {
-    // This ensures the correct year is selected in the edit form
-    // even if it's one of our manually added years
-    const yearValue = editYear.value;
-    const yearOptions = editYear.querySelectorAll('option');
-    
-    yearOptions.forEach(option => {
-        if (option.value === yearValue) {
-            option.selected = true;
-        }
-    });
-}
-
-// Modify your existing event listener for edit buttons
-editBtns.forEach(btn => {
-    btn.addEventListener('click', function() {
-        const id = this.getAttribute('data-id');
-        const row = this.closest('tr');
-        const year = row.cells[1].innerText;
-        const month = row.cells[2].innerText;
-        const incidents = row.cells[4].innerText;
-        
-        // Get barangay_id from the data attribute
-        const barangayId = row.getAttribute('data-barangay-id');
-        
-        editId.value = id;
-        editYear.value = year;
-        setEditYearValue(); // Call our new function
-        editMonth.value = month;
-        editBarangay.value = barangayId;
-        editIncidents.value = incidents;
-        
-        editFormContainer.classList.remove('hidden');
     });
 });
 </script>

@@ -724,6 +724,9 @@ input[name="location-source"]:checked + label {
         <li><a href="#chatbot">Chatbot</a></li>
         <li><a href="#nea">NEA</a></li>
         <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ url_for('fire_incidents') }}">Fire</a></li>
+        <li><a href="{{ url_for('typhoon_incidents') }}">Typhoon</a></li>
+        <li><a href="{{ url_for('emeloc') }}">Emergency Locations</a></li>
         <li><a href="#about">About Us</a></li>
     </ul>
     <div class="nav-right">
@@ -733,23 +736,9 @@ input[name="location-source"]:checked + label {
         <!-- User hover card with info and logout button -->
         <div class="user-hover-card">
           <div class="user-info-section">
-            <h4>User Information</h4>
-            <p><strong>Name:</strong> {{ user_name }}</p>
-            <p><strong>Address:</strong> {{ user_address }}</p>
+            <h4>Public visitor</h4>
+            <p>No account or personal address is required to use this prototype.</p>
           </div>
-          <a href="{{ url_for('logout') }}" class="hover-logout" id="hoverLogoutBtn" onclick="return confirmLogout(event)">
-            <i class='bx bx-log-out'></i> Log Out
-        </a>
-        
-        <script>
-          function confirmLogout(event) {
-            if (confirm('Are you sure you want to log out?')) {
-              return true;
-            } else {
-              event.preventDefault(); // Stops the default link action
-            }
-          }
-        </script>
         </div>
       </div>
     </div>
@@ -829,13 +818,11 @@ input[name="location-source"]:checked + label {
       <input type="radio" id="pin-location" name="location-source" hidden>
       <label class="filter-btn" for="pin-location">Pin location on map</label>
     
-      <input type="radio" id="home-address" name="location-source" value="{{ user_address }}" hidden onclick="fillAddress(this.value)">
-      <label class="filter-btn" for="home-address">Home Address</label>
+      <input type="radio" id="home-address" name="location-source" value="" hidden>
     </div>
 
     <!-- Updated address input and button layout -->
     <div class="address-container">
-      <button id="changeAddressBtn"><b>Update Address</b></button>
       <div id="address-input-container">
         <input type="text" id="address-input" placeholder="Enter address in Pasig City (e.g., Ortigas Avenue)">
       </div>
@@ -864,22 +851,6 @@ input[name="location-source"]:checked + label {
     <div class="loading-indicator" id="loading-indicator">
       <div class="loader"></div>
       <p>Finding nearest emergency facilities...</p>
-    </div>
-  </div>
-
-  <!-- Modal for address update -->
-  <div id="changeAddressModal">
-    <div class="modal">
-      <div class="modal-content">
-        <h3>Change Address</h3>
-        <form id="addressForm">
-          <label for="newAddress">New Address:</label><br>
-          <input type="text" id="newAddress" name="newAddress" placeholder="Update new address" required 
-          style="width: 100%; margin: 0 auto;border: 1px solid #ccc; border-radius: 5px;height: 40px;margin: 5px;padding-left: 10px;"><br><br>
-          <button type="submit">Save</button>
-          <button type="button" onclick="closeModal()">Cancel</button>
-        </form>
-      </div>
     </div>
   </div>
 
@@ -989,44 +960,6 @@ input[name="location-source"]:checked + label {
 
 
 <script>
- document.getElementById("changeAddressBtn").addEventListener("click", function () {
-  const modal = document.getElementById("changeAddressModal");
-  modal.style.display = "flex";
-  setTimeout(() => modal.classList.add("show"), 10); // allows CSS transition to kick in
-});
-
-function closeModal() {
-  const modal = document.getElementById("changeAddressModal");
-  modal.classList.remove("show");
-  setTimeout(() => modal.style.display = "none", 300); // wait for fade-out
-}
-
-  // Handle address form submission
-  document.getElementById("addressForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    const newAddress = document.getElementById("newAddress").value;
-
-    fetch("/update_address", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content
-      },
-      body: JSON.stringify({ address: newAddress })
-    })
-    .then(res => res.json())
-    .then(data => {
-      alert(data.message);
-      if (data.success) {
-        closeModal();
-        location.reload(); // Reload to update address on screen
-      }
-    })
-    .catch(err => console.error("Error:", err));
-  });
-</script>
-
-<script>
     // Navbar hide on scroll down, show on scroll up
     let lastScrollTop = 0;
   const header = document.querySelector('header');
@@ -1111,14 +1044,6 @@ function closeModal() {
 });
   });
 </script>
-
-<script>
-    function fillAddress() {
-    // Your address-filling logic here
-    console.log("Filling address...");
-  }
-</script>
-    
 
 <script src="{{ url_for('static', filename='chatbot.js') }}"></script>
 </body>

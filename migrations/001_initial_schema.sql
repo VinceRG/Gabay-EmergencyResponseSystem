@@ -87,3 +87,12 @@ CREATE TABLE IF NOT EXISTS hospitals (
     latitude DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
     longitude DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180)
 );
+
+CREATE TABLE IF NOT EXISTS visitor_stats (
+    id SMALLINT PRIMARY KEY CHECK (id = 1),
+    visitor_count BIGINT NOT NULL CHECK (visitor_count >= 54)
+);
+
+INSERT INTO visitor_stats (id, visitor_count)
+VALUES (1, 54)
+ON CONFLICT (id) DO NOTHING;

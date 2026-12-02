@@ -31,6 +31,37 @@ protection, and incident workflows have been independently reviewed.
    python -c "from getpass import getpass; from werkzeug.security import generate_password_hash; print(generate_password_hash(getpass()))"
    ```
 
+Public visitors can browse without creating an account. Administrator access is
+available only through `/admin-gateway`; configure a dedicated `ADMIN_EMAIL` and
+`ADMIN_PASSWORD_HASH`. The visitor counter starts at 54 on a fresh database and
+increments once per browser session after its first public page view.
+
+## Neon Postgres
+
+The Flask app runs on a Python host; Neon provides its PostgreSQL database.
+`neon init` and `neon deploy` link the project and pull its variables into the
+git-ignored `.env.local`. The app uses `DATABASE_URL` for pooled web requests;
+`migrate.py` prefers `DATABASE_URL_UNPOOLED` for schema migrations and falls
+back to `DATABASE_URL` when only one URL is configured.
+
+Run `python migrate.py` after connecting the Neon project to create the schema.
+The migration does not import the old MySQL data or seed verified incident,
+barangay, or facility records.
+
+## Render deployment
+
+The root `render.yaml` configures a free Python web service in Singapore that
+deploys from the `main` branch of this GitHub repository. Connect the repository
+to Render as a Blueprint. Render generates `SECRET_KEY`; enter `DATABASE_URL`
+(pooled), `DATABASE_URL_UNPOOLED` (direct), `ADMIN_EMAIL`, and
+`ADMIN_PASSWORD_HASH` in the Render setup flow or service environment settings.
+Do not commit these values. `WEATHER_API_KEY` is optional.
+
+The start command runs the idempotent schema migration before starting Gunicorn.
+Render's Free web service sleeps after inactivity and can take about a minute to
+wake. The Neon database remains separate and can still be empty until verified
+source records are imported.
+
 ## Heroku setup
 
 1. Create a Heroku app and provision Heroku Postgres. Heroku supplies the
@@ -39,16 +70,14 @@ protection, and incident workflows have been independently reviewed.
    - `SECRET_KEY`: the generated random value.
    - `ADMIN_EMAIL`: a dedicated administrator email.
    - `ADMIN_PASSWORD_HASH`: the generated Werkzeug hash.
-   - `MAIL_USERNAME` and `MAIL_PASSWORD`: a new mail account/app password; needed
-     for password-reset email.
    - `WEATHER_API_KEY`: a newly issued provider key; without it, weather is
      unavailable but the rest of the app can run.
 3. Connect the GitHub repository in the Heroku **Deploy** tab and deploy the
    intended branch. The Procfile runs the idempotent schema migration as the
    release process and starts Gunicorn for web traffic.
-4. Review the build and release logs. Test account creation, sign-in, password
-   reset, admin-only pages and writes, maps, fire/typhoon data, and weather using
-   synthetic data before sharing the URL.
+4. Review the build and release logs. Test public pages, the unlinked
+   `/admin-gateway`, admin-only writes, maps, fire/typhoon data, and weather
+   using synthetic data before sharing the URL.
 
 `requirements.txt`, `.python-version`, and `Procfile` describe the runtime.
 `.env.example` is for local development; never commit a populated `.env` file.
