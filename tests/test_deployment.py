@@ -36,6 +36,31 @@ class DeploymentSmokeTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200)
                     if path in ("/", "/landing"):
                         self.assertIn(b"Visitor count: 54", response.data)
+                    self.assertNotIn(b'href="/emeloc"', response.data)
+
+    def test_chatbot_navbar_contains_only_requested_links(self):
+        response = self.client.get("/chatbot")
+        navbar = re.search(rb'<ul class="navbar">(.*?)</ul>', response.data, re.DOTALL)
+        self.assertIsNotNone(navbar)
+        links = re.findall(rb'<li><a href="([^"]+)">([^<]+)</a></li>', navbar.group(1))
+        self.assertEqual(
+            links,
+            [
+                (b"#home", b"Home"),
+                (b"#chatbot", b"Chatbot"),
+                (b"#nea", b"NEA"),
+                (b"/dashboard", b"Dashboard"),
+                (b"#about", b"About Us"),
+            ],
+        )
+
+    def test_dashboard_header_contains_only_home_link(self):
+        response = self.client.get("/dashboard")
+        header = re.search(rb"<header\b.*?</header>", response.data, re.DOTALL)
+        self.assertIsNotNone(header)
+        links = re.findall(rb"<a\b[^>]*>(.*?)</a>", header.group(0), re.DOTALL)
+        labels = [re.sub(rb"<[^>]+>", b"", label).strip() for label in links]
+        self.assertEqual(labels, [b"Home"])
 
     def test_public_incident_and_location_pages_are_read_only(self):
         connection = Mock()
