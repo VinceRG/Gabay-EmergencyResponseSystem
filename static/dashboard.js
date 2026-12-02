@@ -17,239 +17,12 @@ const {
 } = Recharts;
 
 // Daily Flood Forecast Component
-const DailyFloodForecast = () => {
-    const [forecastData, setForecastData] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [currentAlertLevel, setCurrentAlertLevel] = useState('normal');
-    
-    useEffect(() => {
-        generateForecast();
-    }, []);
-    
-    const generateForecast = () => {
-        setIsLoading(true);
-        
-        // Get current date
-        const currentDate = new Date();
-        
-        // Create data for the next 7 days
-        const forecast = [];
-        let highestRiskLevel = 'Low';
-        
-        // Set rainfall patterns based on current month (seasonal variation)
-        const currentMonth = currentDate.getMonth();
-        let baseRainfall = 5; // Default base rainfall in mm
-        let variationFactor = 10; // Default variation
-        
-        // Adjust based on season (approximating Philippines weather patterns)
-        if (currentMonth >= 5 && currentMonth <= 10) {
-            // Rainy season (June to November)
-            baseRainfall = 15;
-            variationFactor = 35;
-        } else if (currentMonth >= 2 && currentMonth <= 4) {
-            // Hot dry season (March to May)
-            baseRainfall = 3;
-            variationFactor = 8;
-        }
-        
-        // Generate forecast for each day
-        for (let i = 0; i < 7; i++) {
-            const forecastDate = new Date(currentDate);
-            forecastDate.setDate(currentDate.getDate() + i);
-            
-            // Generate realistic rainfall pattern (some days can be rainy, some dry)
-            let rainfall = 0;
-            
-            if (i === 0) {
-                // Today's rainfall - use a known value or estimation
-                rainfall = baseRainfall + Math.random() * variationFactor;
-            } else {
-                // Future days - rainfall has some correlation with previous day
-                const previousRainfall = i > 0 ? forecast[i-1].rainfall : baseRainfall;
-                const changeDirection = Math.random() > 0.5 ? 1 : -1;
-                const changeAmount = Math.random() * variationFactor;
-                
-                rainfall = Math.max(0, previousRainfall + (changeDirection * changeAmount));
-                
-                // Add occasional rain spikes for realism (especially in rainy season)
-                if (currentMonth >= 5 && currentMonth <= 10 && Math.random() > 0.7) {
-                    rainfall += 15 + Math.random() * 30;
-                }
-            }
-            
-            // Round to one decimal
-            rainfall = Math.round(rainfall * 10) / 10;
-            
-            // Determine risk level
-            let riskLevel = 'Low';
-            if (rainfall >= 30) {
-                riskLevel = 'High';
-                if (highestRiskLevel !== 'High') highestRiskLevel = 'High';
-            } else if (rainfall >= 15) {
-                riskLevel = 'Moderate';
-                if (highestRiskLevel === 'Low') highestRiskLevel = 'Moderate';
-            }
-            
-            // Calculate flood probability
-            const floodProbability = Math.min(100, rainfall * 2);
-            
-            forecast.push({
-                date: forecastDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
-                rainfall: rainfall,
-                riskLevel: riskLevel,
-                floodProbability: Math.round(floodProbability)
-            });
-        }
-        
-        setForecastData(forecast);
-        setCurrentAlertLevel(highestRiskLevel.toLowerCase());
-        setIsLoading(false);
-    };
-    
-    const getRiskColor = (riskLevel) => {
-        switch (riskLevel) {
-            case 'High':
-                return '#ef4444'; // red-500
-            case 'Moderate':
-                return '#f59e0b'; // amber-500
-            case 'Low':
-                return '#3b82f6'; // blue-500
-            default:
-                return '#3b82f6';
-        }
-    };
-    
-    const getAlertStyles = (level) => {
-        switch (level) {
-            case 'high':
-                return {
-                    bg: 'bg-red-50',
-                    border: 'border-red-500',
-                    text: 'text-red-800',
-                    icon: 'text-red-500'
-                };
-            case 'moderate':
-                return {
-                    bg: 'bg-yellow-50',
-                    border: 'border-yellow-500',
-                    text: 'text-yellow-800',
-                    icon: 'text-yellow-500'
-                };
-            default:
-                return {
-                    bg: 'bg-blue-50',
-                    border: 'border-blue-500',
-                    text: 'text-blue-800',
-                    icon: 'text-blue-500'
-                };
-        }
-    };
-    
-    const alertStyles = getAlertStyles(currentAlertLevel);
-    
-    if (isLoading) {
-        return (
-            <div className="flex justify-center items-center h-64">
-                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
-            </div>
-        );
-    }
-    
-    return (
-        <div className="mb-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Rainfall Chart */}
-                <div className="bg-white p-6 rounded-lg shadow-lg">
-                    <h2 className="text-xl font-semibold mb-4">7-Day Rainfall Forecast</h2>
-                    <div className="h-64">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={forecastData} margin={{ top: 5, right: 30, left: 20, bottom: 25 }}>
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis 
-                                    dataKey="date" 
-                                    angle={-15} 
-                                    textAnchor="end" 
-                                    height={60} 
-                                    tick={{ fontSize: 12 }}
-                                />
-                                <YAxis 
-                                    label={{ 
-                                        value: 'Rainfall (mm)', 
-                                        angle: -90, 
-                                        position: 'insideLeft',
-                                        offset: 10,
-                                        style: { textAnchor: 'middle' }
-                                    }}
-                                    tickFormatter={(value) => `${value}`}
-                                />                
-                                <Tooltip />
-                                <Legend />
-                                <Bar 
-                                    dataKey="rainfall" 
-                                    name="Rainfall" 
-                                    fill="#0077b6" 
-                                    barSize={25}
-                                    radius={[4, 4, 0, 0]}
-                                />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-
-                {/* Daily Forecast Details */}
-                <div className="bg-white p-6 rounded-lg shadow-lg">
-                    <h2 className="text-xl font-semibold mb-4">Flood Risk Forecast</h2>
-                    <div className="space-y-3 max-h-64 overflow-y-auto">
-                        {forecastData.map((day, index) => (
-                            <div 
-                                key={index} 
-                                className={`p-3 rounded-lg border-l-4 ${
-                                    day.riskLevel === 'High' ? 'bg-red-50 border-red-500' : 
-                                    day.riskLevel === 'Moderate' ? 'bg-yellow-50 border-yellow-500' : 
-                                    'bg-blue-50 border-blue-500'
-                                }`}
-                            >
-                                <div className="flex justify-between items-center">
-                                    <h3 className="font-medium">{day.date}</h3>
-                                    <span className={`px-2 py-1 rounded-full text-xs font-bold ${
-                                        day.riskLevel === 'High' ? 'bg-red-100 text-red-800' : 
-                                        day.riskLevel === 'Moderate' ? 'bg-yellow-100 text-yellow-800' : 
-                                        'bg-blue-100 text-blue-800'
-                                    }`}>
-                                        {day.riskLevel} Risk
-                                    </span>
-                                </div>
-                                <div className="mt-2 grid grid-cols-2 gap-2">
-                                    <div>
-                                        <p className="text-xs text-gray-500">Rainfall</p>
-                                        <p className="text-lg font-bold">{day.rainfall} mm</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-xs text-gray-500">Flood Probability</p>
-                                        <div className="flex items-center">
-                                            <div className="w-full bg-gray-200 rounded-full h-2.5 mr-2">
-                                                <div 
-                                                    className={`h-2.5 rounded-full ${
-                                                        day.floodProbability >= 50 ? 'bg-red-500' : 
-                                                        day.floodProbability >= 30 ? 'bg-yellow-500' : 
-                                                        'bg-blue-500'
-                                                    }`} 
-                                                    style={{ width: `${day.floodProbability}%` }}
-                                                ></div>
-                                            </div>
-                                            <span className="text-sm font-medium">{day.floodProbability}%</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-};
-
+const DailyFloodForecast = () => (
+    <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900" role="note">
+        <h2 className="font-semibold">Flood forecasting is not configured</h2>
+        <p>This app does not calculate verified flood forecasts. Follow current PAGASA and local-government advisories; do not use this dashboard alone to make safety or evacuation decisions.</p>
+    </div>
+);
 const FirePieChart = ({ data, colors }) => {
     // Make sure we have valid data by filtering out any entries with missing or zero values
     const validData = data.filter(item => 
@@ -307,8 +80,8 @@ const FirePieChart = ({ data, colors }) => {
 // Main Emergency Dashboard Component
 const EmergencyDashboard = () => {
     const [activeTab, setActiveTab] = useState('flooding');
-    const [selectedYear, setSelectedYear] = useState(2025);
-    const [years, setYears] = useState([2024, 2025]);
+    const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+    const [years, setYears] = useState([new Date().getFullYear()]);
     const [fireData, setFireData] = useState({});
     const [typhoonData, setTyphoonData] = useState({});
     const [fireProneAreas, setFireProneAreas] = useState([]);
@@ -360,12 +133,10 @@ const EmergencyDashboard = () => {
                     if (processedAreas.length > 0) {
                         setFireProneAreas(processedAreas);
                     } else {
-                        console.warn("No areas with incidents found, using default data");
-                        setFireProneAreas(getDefaultFireProneAreas());
+                        setFireProneAreas([]);
                     }
                 } else {
-                    console.warn("No fire_prone_areas data received from API, using default data");
-                    setFireProneAreas(getDefaultFireProneAreas());
+                    setFireProneAreas([]);
                 }
                 
                 // Fetch typhoon data
@@ -379,23 +150,10 @@ const EmergencyDashboard = () => {
                 setIsLoading(false);
             } catch (error) {
                 console.error('Error fetching data:', error);
-                // Provide default data if API fails
-                setFireProneAreas(getDefaultFireProneAreas());
+                setFireProneAreas([]);
                 setIsLoading(false);
             }
         };
-        
-        // Helper function to get default fire prone areas data
-        const getDefaultFireProneAreas = () => {
-            return [
-                { area: 'Barangay 26', totalIncidents: 8, avgScore: 10.0, riskLevel: 'high' },
-                { area: 'Barangay 27', totalIncidents: 6, avgScore: 7.5, riskLevel: 'high' },
-                { area: 'Barangay 6', totalIncidents: 5, avgScore: 6.25, riskLevel: 'medium' },
-                { area: 'Barangay 8', totalIncidents: 4, avgScore: 5.0, riskLevel: 'medium' },
-                { area: 'Barangay 11', totalIncidents: 4, avgScore: 5.0, riskLevel: 'medium' }
-            ];
-        };
-        
         fetchData();
     }, []);
     
@@ -409,17 +167,16 @@ const EmergencyDashboard = () => {
         const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
         const currentMonthName = monthNames[currentMonth];
         
-        // Get data from current year (2025)
-        const currentYearData = typhoonData[2025] || [];
+        const currentYearData = typhoonData[new Date().getFullYear()] || [];
         const currentMonthData = Array.isArray(currentYearData) ? 
             currentYearData.find(item => item.month === currentMonthName) : null;
         
         return currentMonthData || { 
             month: currentMonthName,
             cyclone_frequency: 0,
-            typhoon_name: 'None',
-            wind_speed_kph: 0,
-            rainfall_mm: 0
+            typhoon_name: 'Check official advisories',
+            wind_speed_kph: null,
+            rainfall_mm: null
         };
     };
     
@@ -477,13 +234,7 @@ const EmergencyDashboard = () => {
         if (activeTab === 'typhoon') {
             const fetchWeatherData = async () => {
                 try {
-                    // Your WeatherAPI key - replace with your actual API key
-                    const apiKey = '62ec99ca781c41138d011427252504';
-                    const location = 'Pasig,Philippines';
-                    
-                    const response = await fetch(
-                        `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${location}&days=1&aqi=no&alerts=yes`
-                    );
+                    const response = await fetch('/api/weather');
                     
                     if (!response.ok) {
                         throw new Error('Weather API response was not ok');
@@ -504,131 +255,40 @@ const EmergencyDashboard = () => {
                     if (lastUpdatedElement) lastUpdatedElement.innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                     if (weatherIconElement) weatherIconElement.src = `https:${data.current.condition.icon}`;
                     
-                    // Extract weather information
-                    const temp_c = data.current.temp_c;
-                    const humidity = data.current.humidity;
-                    const condition = data.current.condition.text;
-                    const windKph = data.current.wind_kph;
-                    const precipMm = data.current.precip_mm;
-                    
-                    // Initialize typhoon variables
-                    let typhoonName = 'None';
-                    let displayWindSpeed = windKph;
-                    let displayRainfall = precipMm;
-                    
-                    // Check for alerts to identify typhoons
-                    if (data.alerts && data.alerts.alert && data.alerts.alert.length > 0) {
-                        // Look for typhoon or tropical cyclone related alerts
-                        const stormAlerts = data.alerts.alert.filter(alert => 
-                            alert.headline.toLowerCase().includes('typhoon') || 
-                            alert.headline.toLowerCase().includes('tropical cyclone') ||
-                            alert.headline.toLowerCase().includes('storm') ||
-                            alert.desc.toLowerCase().includes('typhoon')
-                        );
-                        
-                        if (stormAlerts.length > 0) {
-                            // Extract typhoon name from the alert
-                            const alertHeadline = stormAlerts[0].headline;
-                            const alertDesc = stormAlerts[0].desc;
-                            
-                            // Try to extract typhoon name from headline or description
-                            const nameMatch = alertHeadline.match(/(?:typhoon|tropical cyclone|storm)\s+(\w+)/i) || 
-                                            alertDesc.match(/(?:typhoon|tropical cyclone|storm)\s+(\w+)/i);
-                            
-                            if (nameMatch && nameMatch[1]) {
-                                typhoonName = nameMatch[1];
-                            } else {
-                                typhoonName = 'Unnamed Storm';
-                            }
-                            
-                            // Adjust wind speed and rainfall based on signal level criteria
-                            if (windKph >= 220) {
-                                displayWindSpeed = Math.max(windKph, 225);
-                                displayRainfall = Math.max(precipMm, 70);
-                            } else if (windKph >= 171) {
-                                displayWindSpeed = Math.max(windKph, 195);
-                                displayRainfall = Math.max(precipMm, 50);
-                            } else if (windKph >= 121) {
-                                displayWindSpeed = Math.max(windKph, 145);
-                                displayRainfall = Math.max(precipMm, 30);
-                            } else if (windKph >= 61) {
-                                displayWindSpeed = Math.max(windKph, 95);
-                                displayRainfall = Math.max(precipMm, 15);
-                            } else if (windKph >= 30) {
-                                displayWindSpeed = Math.max(windKph, 55);
-                                displayRainfall = Math.max(precipMm, 5);
-                            }
-                        } else if (condition.toLowerCase().includes('rain') && windKph > 30) {
-                            // Consider heavy rain as a weather disturbance
-                            typhoonName = 'Weather Disturbance';
-                            
-                            // Adjust wind speed and rainfall based on signal level criteria
-                            if (windKph >= 61) {
-                                displayWindSpeed = Math.max(windKph, 95);
-                                displayRainfall = Math.max(precipMm, 15);
-                            } else if (windKph >= 30) {
-                                displayWindSpeed = Math.max(windKph, 55);
-                                displayRainfall = Math.max(precipMm, 5);
-                            }
-                        }
-                    }
-                    
-                    // Get daily forecast for better rain prediction
-                    const todayForecast = data.forecast.forecastday[0];
-                    const maxRainfall = todayForecast.day.totalprecip_mm;
-                    
-                    // If forecast shows significant rainfall, adjust displayed rainfall
-                    if (maxRainfall > displayRainfall) {
-                        displayRainfall = maxRainfall;
-                    }
-                    
-                    // Update the currentTyphoonInfo global variable
+                    const windKph = Number(data.current.wind_kph || 0);
+                    const currentRainfall = Number(data.current.precip_mm || 0);
+                    const forecastDays = data.forecast && data.forecast.forecastday || [];
+                    const forecastRainfall = forecastDays.length
+                        ? Number(forecastDays[0].day.totalprecip_mm || 0)
+                        : 0;
+                    const displayRainfall = Math.max(currentRainfall, forecastRainfall);
+                    const providerAlerts = data.alerts && Array.isArray(data.alerts.alert)
+                        ? data.alerts.alert
+                        : [];
+                    const statusMessage = providerAlerts.length
+                        ? 'Weather provider alert reported; verify with official advisories'
+                        : 'Check official PAGASA and local advisories';
+
                     window.currentTyphoonInfo = {
                         month: new Date().toLocaleString('en-US', { month: 'long' }),
-                        typhoon_name: typhoonName,
+                        typhoon_name: statusMessage,
                         rainfall_mm: displayRainfall,
-                        wind_speed_kph: displayWindSpeed,
-                        cyclone_frequency: typhoonName !== 'None' ? 1 : 0
+                        wind_speed_kph: windKph,
+                        cyclone_frequency: 0
                     };
-                    
-                    // Update typhoon name display
-                    const typhoonNameElements = document.querySelectorAll('.typhoon-name');
-                    typhoonNameElements.forEach(el => {
-                        if (typhoonName === 'None') {
-                            el.innerText = 'No Active Typhoon';
-                        } else {
-                            el.innerText = `Typhoon ${typhoonName}`;
-                        }
+
+                    document.querySelectorAll('.typhoon-name').forEach(element => {
+                        element.innerText = statusMessage;
                     });
-                    
-                    // Update other typhoon data displays
-                    const windSpeedElements = document.querySelectorAll('.wind-speed-value');
-                    windSpeedElements.forEach(el => {
-                        el.innerText = `${displayWindSpeed} kph`;
+                    document.querySelectorAll('.wind-speed-value').forEach(element => {
+                        element.innerText = `${windKph} kph`;
                     });
-                    
-                    const rainfallElements = document.querySelectorAll('.rainfall-value');
-                    rainfallElements.forEach(el => {
-                        el.innerText = `${displayRainfall} mm`;
+                    document.querySelectorAll('.rainfall-value').forEach(element => {
+                        element.innerText = `${displayRainfall} mm`;
                     });
-                    
-                    const signalLevelElements = document.querySelectorAll('.signal-level-value');
-                    signalLevelElements.forEach(el => {
-                        if (displayWindSpeed < 30) {
-                            el.innerText = 'None';
-                        } else if (displayWindSpeed < 61) {
-                            el.innerText = 'Signal #1';
-                        } else if (displayWindSpeed < 121) {
-                            el.innerText = 'Signal #2';
-                        } else if (displayWindSpeed < 171) {
-                            el.innerText = 'Signal #3';
-                        } else if (displayWindSpeed < 221) {
-                            el.innerText = 'Signal #4';
-                        } else {
-                            el.innerText = 'Signal #5';
-                        }
+                    document.querySelectorAll('.signal-level-value').forEach(element => {
+                        element.innerText = 'Not provided; check official advisories';
                     });
-                    
                 } catch (error) {
                     console.error('Error fetching Weather API data:', error);
                     setForecastError(true);
@@ -751,95 +411,7 @@ const EmergencyDashboard = () => {
                         <div className="bg-gray-50 p-6 rounded-lg shadow-lg">
                             <h2 className="text-xl font-semibold mb-4">Flood Risk Areas in Pasig</h2>
                             <div className="space-y-4 max-h-[600px] overflow-y-auto">
-                                {[
-                                    {
-                                        area: 'Barangay Pinagbuhatan',
-                                        riskLevel: 'Extreme Risk',
-                                        description: 'Low-lying area at the southernmost part of Pasig. Susceptible to floodwaters from Laguna Lake and nearby rivers. Frequent flooding in informal settlements.',
-                                        keyRisk: 'Multiple Water Source Flooding'
-                                    },
-                                    {
-                                        area: 'Barangay Rosario',
-                                        riskLevel: 'High Risk',
-                                        description: 'Near Manggahan Floodway. Frequently floods during typhoons and heavy monsoon rains. High-risk areas near Cainta-Pasig River.',
-                                        keyRisk: 'Monsoon & Typhoon Flooding'
-                                    },
-                                    {
-                                        area: 'Barangay San Joaquin',
-                                        riskLevel: 'High Risk',
-                                        description: 'Located close to Pasig River. Subject to river overflow during typhoons. Narrow drainage and old residential zones increase vulnerability.',
-                                        keyRisk: 'River Overflow'
-                                    },
-                                    {
-                                        area: 'Barangay Manggahan',
-                                        riskLevel: 'High Risk',
-                                        description: 'Adjacent to Manggahan Floodway. Vulnerable to backflow flooding. Includes flood-sensitive residential and industrial zones.',
-                                        keyRisk: 'Backflow Flooding'
-                                    },
-                                    {
-                                        area: 'Barangay San Miguel & Kapasigan',
-                                        riskLevel: 'High Risk',
-                                        description: 'Historic district, near Pasig River and drainage outflows. Narrow roads hinder floodwater movement.',
-                                        keyRisk: 'Historic District Drainage'
-                                    },
-                                    {
-                                        area: 'Barangay Santolan',
-                                        riskLevel: 'High Risk',
-                                        description: 'Bordering Marikina City and close to Marikina River. Areas near LRT Santolan Station often flood during intense rain.',
-                                        keyRisk: 'Urban Drainage Overflow'
-                                    },
-                                    {
-                                        area: 'Barangay Bagong Ilog',
-                                        riskLevel: 'Moderate Risk',
-                                        description: 'Near C-5 Road and Ortigas Center extension. Flooding reported especially near C-5 service roads.',
-                                        keyRisk: 'Road Infrastructure Flooding'
-                                    },
-                                    {
-                                        area: 'Barangay Ugong',
-                                        riskLevel: 'Moderate Risk',
-                                        description: 'Proximity to Ortigas CBD water runoff. Areas near C-5 Ugong flyover experience water pooling during heavy downpours.',
-                                        keyRisk: 'Urban Runoff Pooling'
-                                    },
-                                    {
-                                        area: 'Barangay Caniogan',
-                                        riskLevel: 'Moderate Risk',
-                                        description: 'Residential zones near the Pasig River. Some areas affected by overflow and poor drainage.',
-                                        keyRisk: 'River Proximity Flooding'
-                                    },
-                                    {
-                                        area: 'Barangay Kalawaan',
-                                        riskLevel: 'Moderate Risk',
-                                        description: 'Close to Kalawaan Creek. Susceptible to local flooding during long rainfall periods.',
-                                        keyRisk: 'Creek Overflow'
-                                    }
-                                ].map((area, index) => (
-                                    <div 
-                                        key={index} 
-                                        className={`bg-white p-4 rounded-lg shadow-md border-l-4 ${
-                                            area.riskLevel === 'Extreme Risk' ? 'border-red-500' :
-                                            area.riskLevel === 'High Risk' ? 'border-orange-500' :
-                                            'border-yellow-500'
-                                        }`}
-                                    >
-                                        <div className="flex justify-between items-center mb-2">
-                                            <h3 className="text-lg font-bold text-blue-700">{area.area}</h3>
-                                            <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                                area.riskLevel === 'Extreme Risk' ? 'bg-red-100 text-red-800' :
-                                                area.riskLevel === 'High Risk' ? 'bg-orange-100 text-orange-800' :
-                                                'bg-yellow-100 text-yellow-800'
-                                            }`}>
-                                                {area.riskLevel}
-                                            </span>
-                                        </div>
-                                        <p className="text-gray-600 mb-2">{area.description}</p>
-                                        <div className="flex items-center text-sm text-gray-500">
-                                            <svg className="w-4 h-4 mr-2 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                            </svg>
-                                            Key Risk: {area.keyRisk}
-                                        </div>
-                                    </div>
-                                ))}
+<p className="text-gray-700">Verified flood-zone data has not been configured for this deployment. Consult official local advisories.</p>
                             </div>
                         </div>
                     </div>
@@ -985,31 +557,25 @@ const EmergencyDashboard = () => {
                                 {/* Typhoon Information Section */}
                                 <div className="flex-1 bg-yellow-50 p-4 rounded-lg border border-yellow-100">
                                     <h3 className="text-lg font-medium mb-2 text-yellow-700 typhoon-name">
-                                    {currentTyphoonInfo.typhoon_name && currentTyphoonInfo.typhoon_name !== 'None' 
-                                        ? `Typhoon ${currentTyphoonInfo.typhoon_name}` 
-                                        : 'No Active Typhoon'}
+                                    {currentTyphoonInfo.typhoon_name || 'Check official advisories'}
                                     </h3>
                                     <div className="grid grid-cols-2 gap-3 mt-3">
                                     <div className="bg-white p-3 rounded shadow border border-gray-200">
                                         <p className="text-gray-500 text-sm">Wind Speed</p>
                                         <p className="text-2xl font-bold text-yellow-600 wind-speed-value">
-                                        {currentTyphoonInfo.wind_speed_kph || 0} kph
+                                        {currentTyphoonInfo.wind_speed_kph == null ? 'Unavailable' : `${currentTyphoonInfo.wind_speed_kph} kph`}
                                         </p>
                                     </div>
                                     <div className="bg-white p-3 rounded shadow border border-gray-200">
                                         <p className="text-gray-500 text-sm">Rainfall</p>
                                         <p className="text-2xl font-bold text-yellow-600 rainfall-value">
-                                        {currentTyphoonInfo.rainfall_mm || 0} mm
+                                        {currentTyphoonInfo.rainfall_mm == null ? 'Unavailable' : `${currentTyphoonInfo.rainfall_mm} mm`}
                                         </p>
                                     </div>
                                     <div className="bg-white p-3 rounded shadow border border-gray-200">
                                         <p className="text-gray-500 text-sm">Signal Level</p>
                                         <p className="text-2xl font-bold text-yellow-600 signal-level-value">
-                                        {!currentTyphoonInfo.wind_speed_kph || currentTyphoonInfo.wind_speed_kph < 30 ? 'None' :
-                                        currentTyphoonInfo.wind_speed_kph < 61 ? 'Signal #1' :
-                                        currentTyphoonInfo.wind_speed_kph < 121 ? 'Signal #2' :
-                                        currentTyphoonInfo.wind_speed_kph < 171 ? 'Signal #3' :
-                                        currentTyphoonInfo.wind_speed_kph < 221 ? 'Signal #4' : 'Signal #5'}
+                                        Not provided; check official advisories
                                         </p>
                                     </div>
                                     <div className="bg-white p-3 rounded shadow border border-gray-200">
@@ -1051,24 +617,7 @@ const EmergencyDashboard = () => {
             {/* Common footer with emergency contacts */}
             <div className="mt-8 pt-4 border-t border-gray-200">
                 <h2 className="text-lg font-semibold mb-3">Emergency Contacts</h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="bg-red-50 p-3 rounded-lg">
-                        <p className="font-medium">Fire Department</p>
-                        <p className="text-red-700">+63 2 8426 0219</p>
-                    </div>
-                    <div className="bg-blue-50 p-3 rounded-lg">
-                        <p className="font-medium">Flood Control</p>
-                        <p className="text-blue-700">+63 2 8654 7890</p>
-                    </div>
-                    <div className="bg-yellow-50 p-3 rounded-lg">
-                        <p className="font-medium">Weather Bureau</p>
-                        <p className="text-yellow-700">+63 2 8927 1335</p>
-                    </div>
-                    <div className="bg-green-50 p-3 rounded-lg">
-                        <p className="font-medium">Emergency Hotline</p>
-                        <p className="text-green-700">911</p>
-                    </div>
-                </div>
+                <p className="text-gray-700">Emergency contact numbers have not been verified for this deployment. Confirm them with local authorities and add verified contacts before making this app public.</p>
             </div>
         </div>
     );

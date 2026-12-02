@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <title>GABAY</title>
     <style>
@@ -579,6 +580,7 @@
         <!-- Sign-Up Form -->
         <div class="form-container sign-up-container">
             <form id="signupForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <h1>Create an account</h1>
                 <div class="name-container">
                     <div class="infield">
@@ -612,6 +614,7 @@
         <!-- Sign-In Form -->
         <div class="form-container sign-in-container">
             <form id="signinForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <h1>Sign in</h1>
                 <div class="infield">
                     <input type="email" placeholder="Email" name="email" required style="padding-left: 40px;" />

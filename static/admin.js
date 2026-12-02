@@ -3,6 +3,23 @@ let currentTable = 'police_stations';
 
 // Column order for display
 const columnOrder = ['id', 'name', 'address', 'contact', 'latitude', 'longitude'];
+const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[character]));
+}
+
+function isWithinPasig(latitude, longitude) {
+  return Number.isFinite(latitude) && Number.isFinite(longitude) &&
+    latitude >= 14.54 && latitude <= 14.62 &&
+    longitude >= 121.05 && longitude <= 121.11;
+}
 
 // Event Listeners
 document.addEventListener('DOMContentLoaded', function () {
@@ -88,18 +105,26 @@ function loadData() {
         html += '<tr>';
         columnOrder.forEach(key => {
           const value = row[key] !== undefined ? row[key] : '';
-          html += `<td ${key === 'id' ? 'class="hidden"' : ''}>${value}</td>`;
+          html += `<td ${key === 'id' ? 'class="hidden"' : ''}>${escapeHtml(value)}</td>`;
         });
 
         html += `<td>
-          <button class="action-btn edit-btn" onclick="showEditForm(${row.id}, ${JSON.stringify(row).replace(/"/g, '&quot;')})">Edit</button>
-          <button class="action-btn delete-btn" onclick="deleteRecord(${row.id})">Delete</button>
+          <button class="action-btn edit-btn" data-id="${Number(row.id)}" data-row="${escapeHtml(JSON.stringify(row))}">Edit</button>
+          <button class="action-btn delete-btn" data-id="${Number(row.id)}">Delete</button>
         </td>`;
         html += '</tr>';
       });
       html += '</tbody></table>';
 
       document.getElementById('dataContainer').innerHTML = html;
+      document.querySelectorAll('.edit-btn').forEach(button => {
+        button.addEventListener('click', () => {
+          showEditForm(Number(button.dataset.id), JSON.parse(button.dataset.row));
+        });
+      });
+      document.querySelectorAll('.delete-btn').forEach(button => {
+        button.addEventListener('click', () => deleteRecord(Number(button.dataset.id)));
+      });
     })
     .catch(error => {
       console.error('Error fetching data:', error);
@@ -162,27 +187,27 @@ function showEditForm(id, rowData) {
       
       <div class="form-group">
         <label for="edit_name">Name:</label>
-        <input type="text" id="edit_name" name="name" value="${rowData.name || ''}" required>
+        <input type="text" id="edit_name" name="name" value="${escapeHtml(rowData.name)}" required>
       </div>
       
       <div class="form-group">
         <label for="edit_address">Address:</label>
-        <input type="text" id="edit_address" name="address" value="${rowData.address || ''}" required>
+        <input type="text" id="edit_address" name="address" value="${escapeHtml(rowData.address)}" required>
       </div>
       
       <div class="form-group">
         <label for="edit_contact">Contact:</label>
-        <input type="text" id="edit_contact" name="contact" value="${rowData.contact || ''}">
+        <input type="text" id="edit_contact" name="contact" value="${escapeHtml(rowData.contact)}">
       </div>
       
       <div class="form-group">
         <label for="edit_latitude">Latitude:</label>
-        <input type="number" id="edit_latitude" name="latitude" step="0.000001" value="${rowData.latitude || ''}" required>
+        <input type="number" id="edit_latitude" name="latitude" step="0.000001" value="${escapeHtml(rowData.latitude)}" required>
       </div>
       
       <div class="form-group">
         <label for="edit_longitude">Longitude:</label>
-        <input type="number" id="edit_longitude" name="longitude" step="0.000001" value="${rowData.longitude || ''}" required>
+        <input type="number" id="edit_longitude" name="longitude" step="0.000001" value="${escapeHtml(rowData.longitude)}" required>
       </div>
       
       <div class="form-actions">
@@ -230,14 +255,28 @@ function addRecord() {
     alert('Coordinates are outside of Pasig City. Please enter a valid location within Pasig.');
     return;
   }
-}
   fetch(`/api/${currentTable}`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrfToken
     },
     body: JSON.stringify(data)
   })
+    .then(response => {
+      if (!response.ok) throw new Error('Network response was not ok');
+      return response.json();
+    })
+    .then(result => {
+      alert(result.message);
+      hideAddForm();
+      loadData();
+    })
+    .catch(error => {
+      console.error('Error adding record:', error);
+      alert('Error adding record. Please try again.');
+    });
+}
 
 // Function to update a record
 function updateRecord() {
@@ -252,7 +291,8 @@ function updateRecord() {
   fetch(`/api/${currentTable}/${id}`, {
     method: 'PUT',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrfToken
     },
     body: JSON.stringify(data)
   })
@@ -280,7 +320,8 @@ function deleteRecord(id) {
   }
 
   fetch(`/api/${currentTable}/${id}`, {
-    method: 'DELETE'
+    method: 'DELETE',
+    headers: { 'X-CSRFToken': csrfToken }
   })
     .then(response => {
       if (!response.ok) {

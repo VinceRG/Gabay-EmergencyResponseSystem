@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Gabay Disaster Assistant</title>
   <link rel="stylesheet" href="https://unpkg.com/boxicons@latest/css/boxicons.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -736,14 +737,14 @@ input[name="location-source"]:checked + label {
             <p><strong>Name:</strong> {{ user_name }}</p>
             <p><strong>Address:</strong> {{ user_address }}</p>
           </div>
-          <a href="#" class="hover-logout" id="hoverLogoutBtn" onclick="return confirmLogout(event)">
+          <a href="{{ url_for('logout') }}" class="hover-logout" id="hoverLogoutBtn" onclick="return confirmLogout(event)">
             <i class='bx bx-log-out'></i> Log Out
         </a>
         
         <script>
           function confirmLogout(event) {
             if (confirm('Are you sure you want to log out?')) {
-              window.location.href = '/landing';
+              return true;
             } else {
               event.preventDefault(); // Stops the default link action
             }
@@ -760,7 +761,7 @@ input[name="location-source"]:checked + label {
     <section class="home" id="home">
         <div class="home-text">
             <h1>Welcome!</h1>
-            <p><strong>GABAY </strong>is an intelligent, user-focused emergency response platform built to support the people of Pasig City during critical situations such as <b> typhoons, floods, and fires</b>. Combining the power of real-time chatbot assistance, GPS-enabled location tracking, and a dynamic data dashboard, GABAY equips users with accurate information, nearby safe zones, and access to emergency hotlines—all in one place. With its intuitive design and community-centered approach, <strong>GABAY </strong>serves as a reliable digital companion in times of need, helping you stay informed, prepared, and protected.</p>
+            <p><strong>GABAY</strong> is a disaster-preparedness prototype for Pasig City. Chatbot responses are general guidance, and incident records, locations, facilities, weather, and contact information may be incomplete or unverified. It is not an emergency dispatch or alert service; follow current official advisories and contact official emergency services when needed.</p>
         </div>
         </section>
 
@@ -818,7 +819,7 @@ input[name="location-source"]:checked + label {
   <div class="nea-text"><h1 style="margin-bottom: 20px;">Nearest Evacuation Center</h1></div>
   <div class="search-panel">
     <div class="nea-text">
-      <h5>Find the closest safe zones and evacuation centers during emergencies. Enter your location to discover nearby evacuation areas in Pasig City.</h5>
+      <h5>This prototype's facility information may be incomplete or unverified. Do not rely on it for evacuation or navigation decisions; follow current local-government instructions.</h5>
     </div>
     
     <div class="location-source-buttons">
@@ -1008,7 +1009,8 @@ function closeModal() {
     fetch("/update_address", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content
       },
       body: JSON.stringify({ address: newAddress })
     })

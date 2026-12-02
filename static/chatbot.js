@@ -5,10 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const weatherInfo = document.getElementById('weatherInfo');
   const currentAlerts = document.getElementById('currentAlerts');
 
-  // Your WeatherAPI credentials
-  const apiKey = "d3a5b0469d574841bc780053251104";
-  const city = "Pasig,PH";
-  const apiUrl = `https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${city}`;
+  const apiUrl = "/api/weather";
 
   function getTime() {
     const now = new Date();
@@ -59,13 +56,13 @@ document.addEventListener('DOMContentLoaded', () => {
     addMessage('user', message);
     userInput.value = '';
 
-    // Show loading indicator with BERT animation
+    // Show the response loading indicator
     const loadingDiv = document.createElement('div');
     loadingDiv.className = 'message bot-message';
     loadingDiv.innerHTML = `
       <div class="message-text thinking-bert">
         <div class="bert-animation"></div>
-        <span>BERT is analyzing your question...</span>
+        <span>Checking emergency guidance...</span>
       </div>
     `;
     chatMessages.appendChild(loadingDiv);
@@ -74,7 +71,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Making API request to the Flask backend
     fetch('/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
+      },
       body: JSON.stringify({ message })
     })
       .then(response => {
@@ -148,11 +148,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateWeatherInfo(data) {
     weatherInfo.innerHTML = `
-      <strong>${data.city}</strong>:<br> ${data.condition}<br>
+      <strong>${escapeHtml(data.city)}</strong>:<br> ${escapeHtml(data.condition)}<br>
       Temperature: ${data.temperature} | Feels like: ${data.feelsLike}<br>
       Humidity: ${data.humidity} | Wind: ${data.windSpeed}<br>
       <small>Updated: ${data.updated}</small>
     `;
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[character]));
   }
   
   function updateWeatherAlerts(data) {
@@ -183,6 +193,5 @@ document.addEventListener('DOMContentLoaded', () => {
   // Refresh weather every 30 minutes
   setInterval(fetchWeatherData, 30 * 60 * 1000);
 
-  // Initial greeting with BERT badge
-  addMessage('bot', "Hello! I'm Gabay, your disaster response assistant for Pasig City powered by BERT technology. How can I help you today?");
+  addMessage('bot', "Hello! I'm Gabay, your disaster response assistant for Pasig City. How can I help you today?");
 });

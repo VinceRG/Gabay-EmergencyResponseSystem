@@ -7,6 +7,7 @@
     <div id="typhoonFormContainer" class="form-container hidden">
         <h2>Add Typhoon/Cyclone Incident</h2>
         <form action="/typhoon/add" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
                 <label for="typhoonYear">Year:</label>
                 <select name="year" id="typhoonYear" required>
@@ -103,6 +104,7 @@
     <div id="typhoonEditFormContainer" class="form-container hidden">
         <h2>Edit Typhoon/Cyclone Incident</h2>
         <form id="typhoonEditForm" action="/typhoon/update" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" id="typhoonEditId" name="id">
             <div class="form-group">
                 <label for="typhoonEditYear">Year:</label>
@@ -217,7 +219,10 @@
             btn.addEventListener('click', function() {
                 const id = this.getAttribute('data-id');
                 if (confirm('Are you sure you want to delete this record?')) {
-                    window.location.href = `/typhoon/delete/${id}`;
+                    fetch(`/typhoon/delete/${id}`, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content }
+                    }).then(() => window.location.reload());
                 }
             });
         });
